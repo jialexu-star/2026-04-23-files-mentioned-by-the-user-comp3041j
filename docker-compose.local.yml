@@ -1,0 +1,45 @@
+services:
+  dynamodb-local:
+    image: amazon/dynamodb-local:2.5.2
+    command: "-jar DynamoDBLocal.jar -sharedDb -inMemory"
+    ports:
+      - "8003:8000"
+
+  data-service:
+    build: ./services/data
+    environment:
+      AWS_REGION: ap-northeast-1
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      DDB_TABLE: campus-buzz-submissions
+      DDB_ENDPOINT_URL: http://dynamodb-local:8000
+      AUTO_CREATE_TABLE: "true"
+    ports:
+      - "8002:8000"
+    depends_on:
+      - dynamodb-local
+
+  workflow-service:
+    build: ./services/workflow
+    environment:
+      AWS_REGION: ap-northeast-1
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      ENABLE_SQS: "false"
+      DATA_SERVICE_URL: http://data-service:8000/api/data
+      SUBMISSION_QUEUE_URL: ""
+    ports:
+      - "8001:8000"
+    depends_on:
+      - data-service
+
+  presentation-service:
+    build: ./services/presentation
+    environment:
+      WORKFLOW_SERVICE_URL: http://workflow-service:8000/api/workflow
+      DATA_SERVICE_URL: http://data-service:8000/api/data
+    ports:
+      - "8000:8000"
+    depends_on:
+      - workflow-service
+      - data-service
